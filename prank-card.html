@@ -1,0 +1,965 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa Prank Card Studio — Dipesh Joshi</title>
+
+  <!-- Google Fonts: Newsreader (editorial serif) & Inter (crisp UI sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            parchment: '#F7F3EE',
+            pillbeige: '#F2ECE4',
+            peachbg: '#F6ECE6',
+            peachborder: '#EADAD0',
+            terracotta: '#D97757',
+            terracottaHover: '#C46445',
+            espressoTop: '#2D2521',
+            espressoBot: '#191513',
+            ink: '#1F1A17',
+            muted: '#6E655E',
+            borderwarm: '#E5DDD4',
+          },
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- qrcode-generator library (reliable, pure JS matrix for crisp DOM & Canvas rendering) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+  <style>
+    body {
+      background-color: #F7F3EE;
+      color: #1F1A17;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient warm glow on screen */
+    .studio-bg {
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(217, 119, 87, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 90%, rgba(217, 119, 87, 0.06) 0%, transparent 45%);
+    }
+
+    /* 5:7 Portrait Card Surface */
+    .card-surface {
+      aspect-ratio: 5 / 7;
+      width: 100%;
+      max-width: 440px;
+      container-type: inline-size;
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    /* Espresso Gift Pass Gradient */
+    .pass-espresso {
+      background:
+        radial-gradient(circle at 90% 10%, rgba(217, 119, 87, 0.25) 0%, rgba(217, 119, 87, 0.05) 36%, transparent 65%),
+        linear-gradient(155deg, #2D2521 0%, #191513 100%);
+    }
+
+    /* Theme: Warm Cream (Default) */
+    .theme-cream {
+      background-color: #FFFFFF;
+      color: #1F1A17;
+      border-color: #E5DDD4;
+    }
+
+    /* Theme: Midnight Espresso */
+    .theme-dark {
+      background: linear-gradient(160deg, #28211D 0%, #171311 100%);
+      color: #F7F3EE;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    .theme-dark .card-pill {
+      background-color: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #E6DDD3;
+    }
+    .theme-dark .card-icon-box {
+      background-color: rgba(217, 119, 87, 0.15);
+      border-color: rgba(217, 119, 87, 0.35);
+    }
+    .theme-dark .card-headline {
+      color: #FAF6F1;
+    }
+    .theme-dark .card-message {
+      color: rgba(247, 243, 238, 0.74);
+    }
+    .theme-dark .card-pass-block {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .theme-dark .card-signoff {
+      color: #FAF6F1;
+    }
+    .theme-dark .card-footer-fine {
+      color: rgba(247, 243, 238, 0.48);
+    }
+
+    /* Trim guide visible when toggled */
+    .trim-guide-on {
+      outline: 1px dashed #B8ADA2;
+      outline-offset: 6px;
+    }
+
+    /* Toggle switch styling */
+    .toggle-checkbox:checked {
+      background-color: #D97757;
+    }
+    .toggle-checkbox:checked .toggle-knob {
+      transform: translateX(18px);
+    }
+
+    /* Clean Print / PDF Styling (5x7 inch card) */
+    @media print {
+      @page {
+        size: 5in 7in portrait;
+        margin: 0;
+      }
+
+      html, body {
+        width: 5in;
+        height: 7in;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #FFFFFF !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #app-shell {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
+      }
+
+      #preview-panel {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 5in !important;
+        height: 7in !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      #prank-card {
+        width: 5in !important;
+        height: 7in !important;
+        max-width: 5in !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        border-width: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .trim-guide-on {
+        outline: 1px dashed #8C8278 !important;
+        outline-offset: -8px !important;
+      }
+    }
+  </style>
+</head>
+<body class="studio-bg min-h-screen">
+
+  <div id="app-shell" class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+    <!-- Top Compact Header (Hidden on Print) -->
+    <header class="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-7 pb-5 border-b border-borderwarm">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-peachbg border border-peachborder flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-terracotta" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 2.5L18.1 10.9L25.4 6.2L20.7 13.5L29.5 16L20.7 18.5L25.4 25.8L18.1 21.1L16 29.5L13.9 21.1L6.6 25.8L11.3 18.5L2.5 16L11.3 13.5L6.6 6.2L13.9 10.9L16 2.5Z" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-serif text-xl sm:text-2xl font-medium tracking-[-0.01em] text-ink leading-tight">
+            Printable Secret Santa Card Studio
+          </h1>
+          <p class="text-xs sm:text-[13px] text-muted">
+            Customize the card for Dipesh Joshi, attach your live prank link, and print or download at 300 DPI.
+          </p>
+        </div>
+      </div>
+      <span class="inline-flex items-center self-start sm:self-auto gap-1.5 px-3 py-1 rounded-full bg-pillbeige border border-borderwarm text-[11px] font-semibold tracking-wide uppercase text-muted">
+        <span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+        5×7 in • Print-Ready
+      </span>
+    </header>
+
+    <!-- Two-Panel Responsive Studio Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- LEFT/TOP: Control Panel (Hidden on Print) -->
+      <aside class="no-print lg:col-span-5 bg-white rounded-3xl border border-borderwarm shadow-[0_10px_30px_-14px_rgba(31,26,23,0.08)] p-5 sm:p-6 space-y-5">
+
+        <!-- 1. Highlighted Live Prank URL Input -->
+        <div class="rounded-2xl bg-peachbg/65 border border-peachborder p-4">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="input-url" class="text-[12.5px] font-semibold text-ink">
+              Live Prank Page URL (for QR Code)
+            </label>
+            <button
+              id="btn-test-link"
+              type="button"
+              class="text-[11.5px] font-semibold text-terracotta hover:text-terracottaHover underline underline-offset-2 cursor-pointer"
+            >
+              Test Link ↗
+            </button>
+          </div>
+          <input
+            id="input-url"
+            type="url"
+            value="https://your-prank-page.netlify.app"
+            placeholder="https://your-site.netlify.app"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-borderwarm focus:border-terracotta focus:ring-2 focus:ring-terracotta/20 outline-none text-[13.5px] text-ink transition"
+          />
+          <div
+            id="url-warning"
+            class="mt-2.5 flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11.5px] leading-[1.4] text-amber-800"
+          >
+            <span class="shrink-0 mt-0.5" aria-hidden="true">⚠️</span>
+            <span>Paste your hosted link from <strong>Netlify Drop / GitHub Pages / Vercel</strong> so scanning opens your prank page.</span>
+          </div>
+        </div>
+
+        <!-- 2. Editable Copy Fields -->
+        <div class="space-y-3.5">
+          <div>
+            <label for="input-pill" class="block text-[12px] font-semibold text-muted mb-1">
+              Top Pill Label
+            </label>
+            <input
+              id="input-pill"
+              type="text"
+              value="SECRET SANTA • GIFT PASS"
+              class="w-full px-3.5 py-2 rounded-xl bg-parchment border border-borderwarm focus:bg-white focus:border-terracotta outline-none text-[13.5px] text-ink transition"
+            />
+          </div>
+
+          <div>
+            <label for="input-headline" class="block text-[12px] font-semibold text-muted mb-1">
+              Headline
+            </label>
+            <input
+              id="input-headline"
+              type="text"
+              value="Your wish came true, Dipesh."
+              class="w-full px-3.5 py-2 rounded-xl bg-parchment border border-borderwarm focus:bg-white focus:border-terracotta outline-none text-[13.5px] text-ink transition"
+            />
+          </div>
+
+          <div>
+            <label for="input-message" class="block text-[12px] font-semibold text-muted mb-1">
+              Custom Message
+            </label>
+            <textarea
+              id="input-message"
+              rows="4"
+              class="w-full px-3.5 py-2 rounded-xl bg-parchment border border-borderwarm focus:bg-white focus:border-terracotta outline-none text-[13.5px] leading-[1.5] text-ink resize-none transition"
+            >Word on the office wish list is you wanted a Claude subscription this year. We respect the ambition—so consider your AI upgrade officially arranged. Scan the code below to claim and activate your pass.</textarea>
+          </div>
+
+          <div>
+            <label for="input-signoff" class="block text-[12px] font-semibold text-muted mb-1">
+              Card Footer / Sign-off
+            </label>
+            <input
+              id="input-signoff"
+              type="text"
+              value="From your Secret Santa"
+              class="w-full px-3.5 py-2 rounded-xl bg-parchment border border-borderwarm focus:bg-white focus:border-terracotta outline-none text-[13.5px] text-ink transition"
+            />
+          </div>
+        </div>
+
+        <!-- 3. Theme Toggle -->
+        <div>
+          <span class="block text-[12px] font-semibold text-muted mb-2">Card Theme</span>
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-parchment border border-borderwarm">
+            <button
+              id="theme-btn-cream"
+              type="button"
+              class="py-2 px-3 rounded-lg text-[12.5px] font-semibold bg-white text-ink shadow-sm border border-borderwarm transition cursor-pointer"
+            >
+              Warm Cream
+            </button>
+            <button
+              id="theme-btn-dark"
+              type="button"
+              class="py-2 px-3 rounded-lg text-[12.5px] font-medium text-muted hover:text-ink transition cursor-pointer"
+            >
+              Midnight Espresso
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. Options Toggles -->
+        <div class="space-y-3 pt-1 border-t border-borderwarm">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <span class="block text-[12.5px] font-medium text-ink">Claude starburst icon inside QR center</span>
+              <span class="block text-[11px] text-muted">Uses Error Correction Level H (off by default for universal scanning)</span>
+            </div>
+            <input id="toggle-qr-logo" type="checkbox" class="sr-only" />
+            <span id="track-qr-logo" class="relative w-10 h-5.5 rounded-full bg-borderwarm transition-colors shrink-0 p-0.5 flex items-center" style="height: 22px;">
+              <span id="knob-qr-logo" class="w-4.5 h-4.5 bg-white rounded-full shadow-sm transition-transform" style="width: 18px; height: 18px;"></span>
+            </span>
+          </label>
+
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <span class="block text-[12.5px] font-medium text-ink">Show thin cut/trim guide on print</span>
+              <span class="block text-[11px] text-muted">Adds a subtle dashed outline for easy scissor cutting</span>
+            </div>
+            <input id="toggle-trim" type="checkbox" class="sr-only" />
+            <span id="track-trim" class="relative w-10 rounded-full bg-borderwarm transition-colors shrink-0 p-0.5 flex items-center" style="height: 22px;">
+              <span id="knob-trim" class="bg-white rounded-full shadow-sm transition-transform" style="width: 18px; height: 18px;"></span>
+            </span>
+          </label>
+        </div>
+
+        <!-- 5. Action Buttons -->
+        <div class="space-y-2.5 pt-2">
+          <button
+            id="btn-download-png"
+            type="button"
+            class="w-full py-3.5 px-4 rounded-xl bg-terracotta hover:bg-terracottaHover active:scale-[0.99] text-white font-semibold text-[14px] shadow-[0_8px_20px_-8px_rgba(217,119,87,0.65)] transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
+            </svg>
+            <span>Download High-Res PNG (5×7 in, 300 DPI)</span>
+          </button>
+
+          <button
+            id="btn-print"
+            type="button"
+            class="w-full py-3 px-4 rounded-xl bg-white hover:bg-parchment active:scale-[0.99] border border-borderwarm text-ink font-semibold text-[14px] transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4 text-muted" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clip-rule="evenodd" />
+            </svg>
+            <span>Print / Save as PDF</span>
+          </button>
+        </div>
+
+        <!-- Inline status feedback (no alert!) -->
+        <p id="status-toast" class="hidden text-center text-[12px] font-medium text-terracotta"></p>
+      </aside>
+
+      <!-- RIGHT/MAIN: Live 5x7 Printable Card Preview -->
+      <section id="preview-panel" class="lg:col-span-7 flex flex-col items-center justify-center">
+        <div
+          id="prank-card"
+          class="card-surface theme-cream rounded-[28px] border shadow-[0_24px_60px_-20px_rgba(31,26,23,0.18)] p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden"
+        >
+          <!-- Top Brand Icon + Pill + Headline + Message -->
+          <div class="flex flex-col items-center text-center">
+            <!-- Starburst Icon Badge -->
+            <div class="card-icon-box w-11 h-11 rounded-2xl bg-peachbg border border-peachborder flex items-center justify-center mb-3.5">
+              <svg class="w-5 h-5 text-terracotta" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <path d="M16 2.5L18.1 10.9L25.4 6.2L20.7 13.5L29.5 16L20.7 18.5L25.4 25.8L18.1 21.1L16 29.5L13.9 21.1L6.6 25.8L11.3 18.5L2.5 16L11.3 13.5L6.6 6.2L13.9 10.9L16 2.5Z" fill="currentColor" />
+              </svg>
+            </div>
+
+            <!-- Pill Badge -->
+            <div class="card-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pillbeige border border-borderwarm text-[10px] font-semibold tracking-[0.08em] uppercase text-muted mb-3">
+              <span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+              <span id="preview-pill">SECRET SANTA • GIFT PASS</span>
+            </div>
+
+            <!-- Headline -->
+            <h2 id="preview-headline" class="card-headline font-serif text-[26px] sm:text-[28px] leading-[1.14] font-medium tracking-[-0.02em] text-ink mb-2.5">
+              Your wish came true, Dipesh.
+            </h2>
+
+            <!-- Spoiler-free Custom Message -->
+            <p id="preview-message" class="card-message text-[12px] sm:text-[12.5px] leading-[1.52] text-muted max-w-[340px]">
+              Word on the office wish list is you wanted a Claude subscription this year. We respect the ambition—so consider your AI upgrade officially arranged. Scan the code below to claim and activate your pass.
+            </p>
+          </div>
+
+          <!-- Centerpiece Dark Espresso Gift Pass Block -->
+          <div class="card-pass-block pass-espresso rounded-2xl p-4 sm:p-5 text-white border border-white/10 shadow-[0_14px_30px_-12px_rgba(25,21,19,0.45)] my-4 flex flex-col items-center">
+            <!-- Pass Header Row -->
+            <div class="w-full flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-terracotta" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <path d="M16 2.5L18.1 10.9L25.4 6.2L20.7 13.5L29.5 16L20.7 18.5L25.4 25.8L18.1 21.1L16 29.5L13.9 21.1L6.6 25.8L11.3 18.5L2.5 16L11.3 13.5L6.6 6.2L13.9 10.9L16 2.5Z" fill="currentColor" />
+                </svg>
+                <span class="text-[11px] font-medium tracking-wide text-white/85">Pro Plan Gift Pass</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-terracotta/20 border border-terracotta/45 text-[9px] font-semibold tracking-wider text-[#F4B49D]">
+                READY
+              </span>
+            </div>
+
+            <!-- Small Subscription Label -->
+            <p class="font-serif text-[19px] leading-tight text-white mb-3">
+              Claude Subscription<span class="text-terracotta text-sm align-super ml-0.5">*</span>
+            </p>
+
+            <!-- Ultra-Clean White QR Code Container -->
+            <div class="bg-white rounded-xl p-2.5 shadow-inner flex items-center justify-center relative">
+              <div id="qr-preview" class="w-[144px] h-[144px] sm:w-[156px] sm:h-[156px] flex items-center justify-center"></div>
+              <!-- Optional Center Starburst Icon -->
+              <div
+                id="qr-logo-overlay"
+                class="hidden absolute inset-0 flex items-center justify-center pointer-events-none"
+              >
+                <div class="w-8 h-8 rounded-lg bg-white border border-peachborder shadow-sm flex items-center justify-center">
+                  <svg class="w-4.5 h-4.5 text-terracotta" style="width: 18px; height: 18px;" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                    <path d="M16 2.5L18.1 10.9L25.4 6.2L20.7 13.5L29.5 16L20.7 18.5L25.4 25.8L18.1 21.1L16 29.5L13.9 21.1L6.6 25.8L11.3 18.5L2.5 16L11.3 13.5L6.6 6.2L13.9 10.9L16 2.5Z" fill="currentColor" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Micro Scan Caption -->
+            <p class="text-[10.5px] text-white/65 mt-2.5 mb-3 tracking-wide">
+              Point your phone camera to activate
+            </p>
+
+            <!-- Bottom Metadata Row -->
+            <div class="w-full flex items-center justify-between pt-2.5 border-t border-white/12 text-[10px]">
+              <div>
+                <span class="block text-white/45 uppercase tracking-wider text-[8.5px]">Recipient</span>
+                <span class="font-medium text-white/95">Dipesh Joshi</span>
+              </div>
+              <div class="text-right">
+                <span class="block text-white/45 uppercase tracking-wider text-[8.5px]">Status</span>
+                <span class="font-medium text-[#F4B49D]">Ready to Claim</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer Sign-Off & Fine Print -->
+          <div class="text-center pt-1">
+            <p id="preview-signoff" class="card-signoff font-serif italic text-[14px] text-ink mb-1">
+              From your Secret Santa
+            </p>
+            <p class="card-footer-fine text-[9.5px] text-muted/80 tracking-wide">
+              Claude-inspired Secret Santa Pass • Digital Voucher • Scan to Activate
+            </p>
+          </div>
+        </div>
+
+        <p class="no-print text-[11.5px] text-muted mt-4 text-center">
+          Live preview scales proportionally (5:7 portrait ratio). Downloads as crisp 1500×2100 PNG.
+        </p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const PLACEHOLDER_URL = 'https://your-prank-page.netlify.app';
+
+      // DOM Elements
+      const inputUrl = document.getElementById('input-url');
+      const inputPill = document.getElementById('input-pill');
+      const inputHeadline = document.getElementById('input-headline');
+      const inputMessage = document.getElementById('input-message');
+      const inputSignoff = document.getElementById('input-signoff');
+      const urlWarning = document.getElementById('url-warning');
+      const btnTestLink = document.getElementById('btn-test-link');
+
+      const previewPill = document.getElementById('preview-pill');
+      const previewHeadline = document.getElementById('preview-headline');
+      const previewMessage = document.getElementById('preview-message');
+      const previewSignoff = document.getElementById('preview-signoff');
+      const prankCard = document.getElementById('prank-card');
+
+      const qrPreview = document.getElementById('qr-preview');
+      const qrLogoOverlay = document.getElementById('qr-logo-overlay');
+
+      const themeBtnCream = document.getElementById('theme-btn-cream');
+      const themeBtnDark = document.getElementById('theme-btn-dark');
+
+      const toggleQrLogo = document.getElementById('toggle-qr-logo');
+      const trackQrLogo = document.getElementById('track-qr-logo');
+      const knobQrLogo = document.getElementById('knob-qr-logo');
+
+      const toggleTrim = document.getElementById('toggle-trim');
+      const trackTrim = document.getElementById('track-trim');
+      const knobTrim = document.getElementById('knob-trim');
+
+      const btnDownloadPng = document.getElementById('btn-download-png');
+      const btnPrint = document.getElementById('btn-print');
+      const statusToast = document.getElementById('status-toast');
+
+      let currentTheme = 'cream';
+      let qrInstance = null;
+
+      function showStatus(msg) {
+        statusToast.textContent = msg;
+        statusToast.classList.remove('hidden');
+        setTimeout(() => statusToast.classList.add('hidden'), 3200);
+      }
+
+      // Generate QR object using qrcode-generator (Error Correction Level H)
+      function buildQrCode(urlText) {
+        if (typeof qrcode === 'undefined') {
+          qrPreview.innerHTML =
+            '<p class="text-[10px] text-center text-red-600 p-2">QR library failed to load. Check internet connection.</p>';
+          return null;
+        }
+        const safeText = (urlText || '').trim() || PLACEHOLDER_URL;
+        const qr = qrcode(0, 'H');
+        qr.addData(safeText);
+        qr.make();
+        return qr;
+      }
+
+      // Render crisp SVG QR code inside DOM preview
+      function renderQrPreview() {
+        const url = inputUrl.value.trim();
+        qrInstance = buildQrCode(url);
+        if (!qrInstance) return;
+
+        // cellSize=4, margin=2 (white container adds generous quiet zone)
+        const svgTag = qrInstance.createSvgTag(4, 0);
+        qrPreview.innerHTML = svgTag;
+        const svgEl = qrPreview.querySelector('svg');
+        if (svgEl) {
+          svgEl.setAttribute('width', '100%');
+          svgEl.setAttribute('height', '100%');
+          svgEl.style.display = 'block';
+          svgEl.setAttribute('shape-rendering', 'crispEdges');
+        }
+
+        // Toggle warning notice when empty or still set to sample placeholder
+        if (!url || url === PLACEHOLDER_URL) {
+          urlWarning.classList.remove('hidden');
+        } else {
+          urlWarning.classList.add('hidden');
+        }
+
+        // Show/hide center starburst overlay
+        if (toggleQrLogo.checked) {
+          qrLogoOverlay.classList.remove('hidden');
+        } else {
+          qrLogoOverlay.classList.add('hidden');
+        }
+      }
+
+      // Sync text inputs to live card
+      function syncText() {
+        previewPill.textContent = inputPill.value || 'SECRET SANTA • GIFT PASS';
+        previewHeadline.textContent = inputHeadline.value || 'Your wish came true, Dipesh.';
+        previewMessage.textContent = inputMessage.value || '';
+        previewSignoff.textContent = inputSignoff.value || '';
+      }
+
+      // Switch card theme
+      function setTheme(theme) {
+        currentTheme = theme;
+        if (theme === 'cream') {
+          prankCard.classList.remove('theme-dark');
+          prankCard.classList.add('theme-cream');
+          themeBtnCream.className =
+            'py-2 px-3 rounded-lg text-[12.5px] font-semibold bg-white text-ink shadow-sm border border-borderwarm transition cursor-pointer';
+          themeBtnDark.className =
+            'py-2 px-3 rounded-lg text-[12.5px] font-medium text-muted hover:text-ink transition cursor-pointer';
+        } else {
+          prankCard.classList.remove('theme-cream');
+          prankCard.classList.add('theme-dark');
+          themeBtnDark.className =
+            'py-2 px-3 rounded-lg text-[12.5px] font-semibold bg-espressoTop text-white shadow-sm border border-espressoTop transition cursor-pointer';
+          themeBtnCream.className =
+            'py-2 px-3 rounded-lg text-[12.5px] font-medium text-muted hover:text-ink transition cursor-pointer';
+        }
+      }
+
+      // Update toggle switch visuals
+      function updateToggleVisual(checkbox, track, knob) {
+        if (checkbox.checked) {
+          track.style.backgroundColor = '#D97757';
+          knob.style.transform = 'translateX(18px)';
+        } else {
+          track.style.backgroundColor = '#E5DDD4';
+          knob.style.transform = 'translateX(0)';
+        }
+      }
+
+      // Canvas helper: Rounded rectangle path
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      // Canvas helper: Draw Claude-inspired 8-ray starburst centered at (cx, cy)
+      function drawStarburst(ctx, cx, cy, size, color) {
+        const s = size / 32;
+        const pts = [
+          [16, 2.5], [18.1, 10.9], [25.4, 6.2], [20.7, 13.5],
+          [29.5, 16], [20.7, 18.5], [25.4, 25.8], [18.1, 21.1],
+          [16, 29.5], [13.9, 21.1], [6.6, 25.8], [11.3, 18.5],
+          [2.5, 16], [11.3, 13.5], [6.6, 6.2], [13.9, 10.9]
+        ];
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const x = cx + (p[0] - 16) * s;
+          const y = cy + (p[1] - 16) * s;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Canvas helper: Wrap centered text
+      function drawWrappedText(ctx, text, cx, y, maxWidth, lineHeight) {
+        const words = text.split(/\s+/);
+        let line = '';
+        let currentY = y;
+        for (let i = 0; i < words.length; i++) {
+          const testLine = line + (line ? ' ' : '') + words[i];
+          if (ctx.measureText(testLine).width > maxWidth && line) {
+            ctx.fillText(line, cx, currentY);
+            line = words[i];
+            currentY += lineHeight;
+          } else {
+            line = testLine;
+          }
+        }
+        if (line) {
+          ctx.fillText(line, cx, currentY);
+          currentY += lineHeight;
+        }
+        return currentY;
+      }
+
+      // Export crisp 1500x2100 (5x7 in @ 300 DPI) PNG via offscreen HTML5 Canvas
+      async function exportHighResPng() {
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+
+          const W = 1500;
+          const H = 2100;
+          const canvas = document.createElement('canvas');
+          canvas.width = W;
+          canvas.height = H;
+          const ctx = canvas.getContext('2d');
+          const isDark = currentTheme === 'dark';
+
+          // 1. Background
+          if (isDark) {
+            const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+            bgGrad.addColorStop(0, '#28211D');
+            bgGrad.addColorStop(1, '#171311');
+            ctx.fillStyle = bgGrad;
+          } else {
+            ctx.fillStyle = '#FFFFFF';
+          }
+          ctx.fillRect(0, 0, W, H);
+
+          // Optional thin trim guide
+          if (toggleTrim.checked) {
+            ctx.save();
+            ctx.strokeStyle = '#9B9085';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([18, 12]);
+            ctx.strokeRect(24, 24, W - 48, H - 48);
+            ctx.restore();
+          }
+
+          const cx = W / 2;
+
+          // 2. Top Starburst Icon Box
+          const boxSize = 148;
+          roundRect(ctx, cx - boxSize / 2, 118, boxSize, boxSize, 38);
+          ctx.fillStyle = isDark ? 'rgba(217, 119, 87, 0.16)' : '#F6ECE6';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = isDark ? 'rgba(217, 119, 87, 0.42)' : '#EADAD0';
+          ctx.stroke();
+          drawStarburst(ctx, cx, 118 + boxSize / 2, 74, '#D97757');
+
+          // 3. Top Pill Badge
+          const pillText = (inputPill.value || 'SECRET SANTA • GIFT PASS').toUpperCase();
+          ctx.font = '600 28px Inter, sans-serif';
+          const pillW = Math.min(ctx.measureText(pillText).width + 116, 1180);
+          const pillH = 66;
+          const pillY = 324;
+          roundRect(ctx, cx - pillW / 2, pillY, pillW, pillH, pillH / 2);
+          ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : '#F2ECE4';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.14)' : '#E5DDD4';
+          ctx.stroke();
+
+          // Terracotta dot inside pill
+          ctx.beginPath();
+          ctx.arc(cx - pillW / 2 + 40, pillY + pillH / 2, 9, 0, Math.PI * 2);
+          ctx.fillStyle = '#D97757';
+          ctx.fill();
+
+          ctx.fillStyle = isDark ? '#E6DDD3' : '#6E655E';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pillText, cx + 14, pillY + pillH / 2 + 1);
+
+          // 4. Headline (Serif)
+          ctx.fillStyle = isDark ? '#FAF6F1' : '#1F1A17';
+          ctx.font = '500 84px Newsreader, Georgia, serif';
+          ctx.textBaseline = 'top';
+          const afterHeadlineY = drawWrappedText(
+            ctx,
+            inputHeadline.value || 'Your wish came true, Dipesh.',
+            cx,
+            438,
+            1220,
+            98
+          );
+
+          // 5. Custom Message Body
+          ctx.fillStyle = isDark ? 'rgba(247,243,238,0.74)' : '#6E655E';
+          ctx.font = '400 36px Inter, sans-serif';
+          drawWrappedText(
+            ctx,
+            inputMessage.value || '',
+            cx,
+            afterHeadlineY + 18,
+            1140,
+            56
+          );
+
+          // 6. Dark Espresso Gift Pass Block
+          const passX = 165;
+          const passY = 820;
+          const passW = W - passX * 2;
+          const passH = 1015;
+          roundRect(ctx, passX, passY, passW, passH, 52);
+
+          if (isDark) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.stroke();
+          } else {
+            const pGrad = ctx.createLinearGradient(passX, passY, passX + passW, passY + passH);
+            pGrad.addColorStop(0, '#2D2521');
+            pGrad.addColorStop(1, '#191513');
+            ctx.fillStyle = pGrad;
+            ctx.fill();
+
+            // Subtle terracotta sheen in top-right corner of pass
+            const sheen = ctx.createRadialGradient(
+              passX + passW * 0.9, passY + passH * 0.12, 20,
+              passX + passW * 0.9, passY + passH * 0.12, 520
+            );
+            sheen.addColorStop(0, 'rgba(217, 119, 87, 0.25)');
+            sheen.addColorStop(1, 'rgba(217, 119, 87, 0)');
+            ctx.save();
+            roundRect(ctx, passX, passY, passW, passH, 52);
+            ctx.clip();
+            ctx.fillStyle = sheen;
+            ctx.fillRect(passX, passY, passW, passH);
+            ctx.restore();
+          }
+
+          // Pass Header Row
+          drawStarburst(ctx, passX + 86, passY + 84, 42, '#D97757');
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          ctx.font = '500 32px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Pro Plan Gift Pass', passX + 122, passY + 85);
+
+          // READY pill
+          roundRect(ctx, passX + passW - 210, passY + 56, 146, 54, 27);
+          ctx.fillStyle = 'rgba(217, 119, 87, 0.22)';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(217, 119, 87, 0.45)';
+          ctx.stroke();
+          ctx.fillStyle = '#F4B49D';
+          ctx.font = '600 24px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('READY', passX + passW - 137, passY + 84);
+
+          // Claude Subscription* title
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '500 62px Newsreader, Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Claude Subscription', cx - 10, passY + 188);
+          ctx.fillStyle = '#D97757';
+          ctx.font = '600 44px Inter, sans-serif';
+          ctx.fillText('*', cx + 266, passY + 170);
+
+          // QR White Container (generous quiet zone)
+          const qrBoxSize = 536;
+          const qrBoxX = cx - qrBoxSize / 2;
+          const qrBoxY = passY + 258;
+          roundRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 32);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+
+          // Pixel-sharp QR matrix
+          const qr = buildQrCode(inputUrl.value);
+          if (qr) {
+            const count = qr.getModuleCount();
+            const pad = 38;
+            const avail = qrBoxSize - pad * 2;
+            const cell = avail / count;
+            ctx.fillStyle = '#111111';
+            for (let r = 0; r < count; r++) {
+              for (let c = 0; c < count; c++) {
+                if (qr.isDark(r, c)) {
+                  ctx.fillRect(
+                    Math.round(qrBoxX + pad + c * cell),
+                    Math.round(qrBoxY + pad + r * cell),
+                    Math.ceil(cell),
+                    Math.ceil(cell)
+                  );
+                }
+              }
+            }
+
+            // Optional center starburst
+            if (toggleQrLogo.checked) {
+              const lSize = 96;
+              roundRect(ctx, cx - lSize / 2, qrBoxY + qrBoxSize / 2 - lSize / 2, lSize, lSize, 22);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fill();
+              ctx.lineWidth = 3;
+              ctx.strokeStyle = '#EADAD0';
+              ctx.stroke();
+              drawStarburst(ctx, cx, qrBoxY + qrBoxSize / 2, 54, '#D97757');
+            }
+          }
+
+          // Micro scan caption
+          ctx.fillStyle = 'rgba(255,255,255,0.68)';
+          ctx.font = '400 28px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Point your phone camera to activate', cx, passY + 840);
+
+          // Divider & metadata row
+          ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(passX + 64, passY + 888);
+          ctx.lineTo(passX + passW - 64, passY + 888);
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = 'rgba(255,255,255,0.48)';
+          ctx.font = '500 22px Inter, sans-serif';
+          ctx.fillText('RECIPIENT', passX + 64, passY + 930);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '600 30px Inter, sans-serif';
+          ctx.fillText('Dipesh Joshi', passX + 64, passY + 968);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = 'rgba(255,255,255,0.48)';
+          ctx.font = '500 22px Inter, sans-serif';
+          ctx.fillText('STATUS', passX + passW - 64, passY + 930);
+          ctx.fillStyle = '#F4B49D';
+          ctx.font = '600 30px Inter, sans-serif';
+          ctx.fillText('Ready to Claim', passX + passW - 64, passY + 968);
+
+          // 7. Footer Sign-off & Fine Print
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isDark ? '#FAF6F1' : '#1F1A17';
+          ctx.font = 'italic 400 42px Newsreader, Georgia, serif';
+          ctx.fillText(inputSignoff.value || 'From your Secret Santa', cx, 1928);
+
+          ctx.fillStyle = isDark ? 'rgba(247,243,238,0.5)' : '#8C8278';
+          ctx.font = '400 24px Inter, sans-serif';
+          ctx.fillText('Claude-inspired Secret Santa Pass • Digital Voucher • Scan to Activate', cx, 1995);
+
+          // Download
+          const link = document.createElement('a');
+          link.download = 'dipesh-joshi-claude-secret-santa-card.png';
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          showStatus('Downloaded dipesh-joshi-claude-secret-santa-card.png!');
+        } catch (err) {
+          console.error(err);
+          showStatus('Could not export PNG. Please try again.');
+        }
+      }
+
+      // Event Listeners
+      inputUrl.addEventListener('input', renderQrPreview);
+      [inputPill, inputHeadline, inputMessage, inputSignoff].forEach((el) => {
+        el.addEventListener('input', syncText);
+      });
+
+      btnTestLink.addEventListener('click', () => {
+        const url = inputUrl.value.trim();
+        if (!url) {
+          showStatus('Enter a live URL first to test it.');
+          return;
+        }
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+
+      themeBtnCream.addEventListener('click', () => setTheme('cream'));
+      themeBtnDark.addEventListener('click', () => setTheme('dark'));
+
+      toggleQrLogo.addEventListener('change', () => {
+        updateToggleVisual(toggleQrLogo, trackQrLogo, knobQrLogo);
+        renderQrPreview();
+      });
+
+      toggleTrim.addEventListener('change', () => {
+        updateToggleVisual(toggleTrim, trackTrim, knobTrim);
+        prankCard.classList.toggle('trim-guide-on', toggleTrim.checked);
+      });
+
+      btnDownloadPng.addEventListener('click', exportHighResPng);
+      btnPrint.addEventListener('click', () => window.print());
+
+      // Initial render
+      syncText();
+      renderQrPreview();
+      updateToggleVisual(toggleQrLogo, trackQrLogo, knobQrLogo);
+      updateToggleVisual(toggleTrim, trackTrim, knobTrim);
+    })();
+  </script>
+</body>
+</html>
+```
